@@ -203,7 +203,7 @@ function dayOfYear(localDate: IsoDate): number {
   return Math.floor((current - start) / DAY_MS);
 }
 
-function solarEventUtc(
+function solarEventUtcForCandidateDate(
   localDate: IsoDate,
   coords: Coordinates,
   zenith: number,
@@ -235,6 +235,28 @@ function solarEventUtc(
   return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0) + utHours * 3_600_000);
 }
 
+function solarEventUtc(
+  localDate: IsoDate,
+  coords: Coordinates,
+  zenith: number,
+  event: "sunrise" | "sunset",
+  timeZone: string
+): Date | "polar_day" | "polar_night" {
+  const candidateDates = [addDays(localDate, -1), localDate, addDays(localDate, 1)];
+  let missingReason: "polar_day" | "polar_night" = "polar_night";
+
+  for (const candidateDate of candidateDates) {
+    const candidate = solarEventUtcForCandidateDate(candidateDate, coords, zenith, event);
+    if (candidate instanceof Date) {
+      if (formatDateInZone(candidate, timeZone) === localDate) return candidate;
+    } else {
+      missingReason = candidate;
+    }
+  }
+
+  return missingReason;
+}
+
 export function calculateSolarEvents(
   localDate: IsoDate,
   coordinates: Coordinates,
@@ -242,8 +264,8 @@ export function calculateSolarEvents(
   options: SolarOptions = {}
 ): SolarEvents {
   const zenithDegrees = options.zenithDegrees ?? 90.833;
-  const sunriseRaw = solarEventUtc(localDate, coordinates, zenithDegrees, "sunrise");
-  const sunsetRaw = solarEventUtc(localDate, coordinates, zenithDegrees, "sunset");
+  const sunriseRaw = solarEventUtc(localDate, coordinates, zenithDegrees, "sunrise", timeZone);
+  const sunsetRaw = solarEventUtc(localDate, coordinates, zenithDegrees, "sunset", timeZone);
   const offsetMs = (options.horizonOffsetMinutes ?? 0) * MINUTE_MS;
   const sunrise = eventFromRaw(sunriseRaw, offsetMs);
   const sunset = eventFromRaw(sunsetRaw, offsetMs);
@@ -334,18 +356,32 @@ export function calculateTemporalHour(now: Date, events: SurroundingSolarEvents)
   const startBound = inDaylight ? sunrise.instant : now < sunrise.instant ? events.previousSunset.instant : sunset.instant;
   const endBound = inDaylight ? sunset.instant : now < sunrise.instant ? sunrise.instant : nextSunrise.instant;
   if (!startBound || !endBound) throw new Error("Temporal hours require adjacent solar events.");
-  const sectionMs = (endBound.getTime() - startBound.getTime()) / 12;
-  const elapsedMs = Math.max(0, Math.min(endBound.getTime() - startBound.getTime(), now.getTime() - startBound.getTime()));
-  const index = Math.min(11, Math.floor(elapsedMs / sectionMs));
-  const start = new Date(startBound.getTime() + index * sectionMs);
-  const end = new Date(startBound.getTime() + (index + 1) * sectionMs);
+  const startBoundMs = startBound.getTime();
+  const endBoundMs = endBound.getTime();
+  const sectionMs = (endBoundMs - startBoundMs) / 12;
+  const boundaries = Array.from({ length: 13 }, (_, index) => {
+    if (index === 0) return startBoundMs;
+    if (index === 12) return endBoundMs;
+    return Math.trunc(startBoundMs + index * sectionMs);
+  });
+  const nowMs = Math.max(startBoundMs, Math.min(endBoundMs, now.getTime()));
+  let index = 11;
+  for (let candidate = 0; candidate < 12; candidate += 1) {
+    if (nowMs >= boundaries[candidate] && nowMs < boundaries[candidate + 1]) {
+      index = candidate;
+      break;
+    }
+  }
+  const start = new Date(boundaries[index]);
+  const end = new Date(boundaries[index + 1]);
+  const durationMs = end.getTime() - start.getTime();
   return {
     phase: inDaylight ? "day" : "night",
     hourNumber: index + 1,
     start,
     end,
-    durationMinutes: sectionMs / MINUTE_MS,
-    progress: Math.max(0, Math.min(1, (now.getTime() - start.getTime()) / sectionMs))
+    durationMinutes: durationMs / MINUTE_MS,
+    progress: Math.max(0, Math.min(1, (now.getTime() - start.getTime()) / durationMs))
   };
 }
 

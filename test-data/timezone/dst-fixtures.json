@@ -1,0 +1,22 @@
+[
+  {
+    "id": "new-york-dst-spring-2026",
+    "instant": "2026-03-08T12:00:00Z",
+    "timeZone": "America/New_York",
+    "expectedLocalDate": "2026-03-08",
+    "sourceName": "USNO Daylight Saving Time API documentation",
+    "sourceUrl": "https://aa.usno.navy.mil/api/daylightsaving?year=2026",
+    "accessDate": "2026-06-25",
+    "notes": "U.S. daylight saving starts on 2026-03-08."
+  },
+  {
+    "id": "new-york-dst-autumn-2026",
+    "instant": "2026-11-01T12:00:00Z",
+    "timeZone": "America/New_York",
+    "expectedLocalDate": "2026-11-01",
+    "sourceName": "USNO Daylight Saving Time API documentation",
+    "sourceUrl": "https://aa.usno.navy.mil/api/daylightsaving?year=2026",
+    "accessDate": "2026-06-25",
+    "notes": "U.S. daylight saving ends on 2026-11-01."
+  }
+]

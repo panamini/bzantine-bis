@@ -1,3 +1,11 @@
 # Test Data
 
-Deterministic test fixtures are encoded directly in the Vitest suites for this MVP. Future larger fixture sets should be added here as JSON files.
+Deterministic fixture JSON lives under:
+
+- `solar/fixtures.json`
+- `calendar/pascha-fixtures.json`
+- `calendar/julian-gregorian-fixtures.json`
+- `timezone/date-line-fixtures.json`
+- `timezone/dst-fixtures.json`
+
+Each fixture records source name, source URL or reference note, access date, tolerance where applicable, and local notes. Tests read these files locally and do not perform live network calls.
