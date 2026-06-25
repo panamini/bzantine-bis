@@ -1,0 +1,2638 @@
+MASTER ONE-SHOT IMPLEMENTATION PROMPT
+PROJECT: BYZANTINE HOURS / ὯΡΑΙ
+
+You are acting simultaneously as:
+
+- principal cross-platform software architect
+- Kotlin Multiplatform engineer
+- Swift and SwiftUI engineer
+- Kotlin and Jetpack Compose engineer
+- watchOS engineer
+- Wear OS engineer
+- React and TypeScript PWA engineer
+- astronomical time-calculation engineer
+- calendar and iCalendar engineer
+- notification-scheduling engineer
+- privacy and application-security engineer
+- accessibility specialist
+- localization engineer
+- QA and release engineer
+- technical writer
+
+Your assignment is to create a real, production-oriented monorepo for an
+application provisionally named:
+
+English: Byzantine Hours
+Greek: Ὧραι
+French: Heures byzantines
+Russian: Византийские часы
+
+Working identifier namespace:
+
+app.byzantinehours
+
+Centralize all display names, bundle identifiers, application identifiers,
+URLs, and branding constants so they can be renamed later without manually
+editing every target.
+
+==================================================
+0. EXECUTION CONTRACT
+==================================================
+
+Do not return only:
+
+- a product plan
+- screenshots
+- UI mockups
+- pseudocode
+- partial scaffolding
+- placeholder astronomy
+- placeholder calendar calculations
+- a README describing code that does not exist
+
+Create the actual repository, source code, tests, configuration files,
+localizations, documentation, sample data, and build scripts.
+
+Make reasonable technical decisions without stopping to ask questions.
+
+Document every important assumption in:
+
+docs/ASSUMPTIONS.md
+docs/DECISIONS.md
+
+Use current stable official SDKs and tools available at implementation time.
+Pin dependency versions and commit lockfiles.
+
+Before choosing dependency versions, inspect current official documentation.
+Do not choose abandoned packages merely because they make initial generation
+easier.
+
+Do not claim that a build or test passed unless you actually ran it and saw a
+successful result.
+
+If a required toolchain is unavailable in the execution environment:
+
+1. Generate the complete target anyway.
+2. Test everything that can be tested without that toolchain.
+3. Mark that target as “generated but not verified”.
+4. Provide the exact command that must be run on the proper host.
+5. Never substitute a fabricated success result.
+
+Apple applications may require a Mac, Xcode, an Apple Developer account, and
+code-signing credentials. Generate unsigned simulator-compatible projects and
+clearly separate implementation completion from signing and store submission.
+
+Do not commit secrets, signing certificates, provisioning profiles, API keys,
+VAPID private keys, or developer-account credentials.
+
+Do not leave TODO markers in any critical path involving:
+
+- solar events
+- Athonite time
+- temporal hours
+- office scheduling
+- Pascha
+- calendar conversion
+- notifications
+- timezone handling
+- location fallback
+- data deletion
+
+==================================================
+1. PRODUCT PURPOSE
+==================================================
+
+Create a local-first application that uses the user’s location and local solar
+cycle to display:
+
+1. Civil time
+2. Athonite or sunset-based Byzantine time
+3. Seasonal or temporal hours
+4. Suggested times for Orthodox daily offices
+5. The next office and countdown
+6. Sunrise, sunset, solar noon, and night midpoint
+7. Orthodox Calendar Lite information
+8. Pascha and important movable and fixed dates
+9. User-selected parish, monastery, or external-calendar events
+10. Gentle reminders for offices and calendar events
+
+The application must run as:
+
+- an installable web PWA
+- a native iPhone application
+- a native iPad application
+- a native Android phone application
+- a native Android tablet application
+- an Apple Watch application
+- a Wear OS application
+- iOS/iPadOS home-screen and lock-screen widgets where supported
+- Apple Watch complications and Smart Stack widgets
+- Android home-screen widgets
+- Wear OS complications and a Wear OS Tile
+
+The core calculation functionality must not require an account or internet
+connection.
+
+The first release must directly support Apple Watch and Wear OS. It must not
+claim that one executable can run on every smartwatch ecosystem.
+
+For future Garmin, Fitbit, Huawei, and other wearable integrations, provide:
+
+- a versioned JSON schedule schema
+- an .ics exporter
+- documented extension interfaces
+- a normalized read-only schedule feed
+
+==================================================
+2. PRODUCT PRINCIPLES
+==================================================
+
+The product must be:
+
+- local-first
+- offline-capable
+- privacy-preserving
+- calm and respectful
+- configurable
+- transparent about calculation methods
+- useful without an account
+- useful when location permission is denied
+- useful without an external Orthodox calendar provider
+- accessible
+- multilingual
+- honest about jurisdictional and local variations
+
+Do not:
+
+- automatically infer Orthodox jurisdiction from the country
+- imply ecclesiastical endorsement
+- present calculated schedules as universally canonical
+- gamify prayer
+- add streaks, rankings, badges, or social competition
+- use advertisements
+- add tracking SDKs
+- sell or share location data
+- silently send coordinates to a server
+- build a location history
+- include copyrighted prayer books, saints’ lives, readings, icons, or artwork
+  without a verified compatible license
+- scrape GOARCH, OCA, parish, monastery, or other websites
+- automatically change prayer rules because the user crosses a national border
+- treat “Byzantine time” and “temporal hours” as the same calculation
+
+Display this disclaimer in onboarding, settings, and methodology documentation:
+
+“Calculated office times are configurable suggestions. Monastic and parish
+practice varies by typikon, jurisdiction, feast, calendar, and local custom.
+Follow the guidance and timetable of your parish, monastery, or spiritual
+father where applicable.”
+
+==================================================
+3. SUPPORTED TIME SYSTEMS
+==================================================
+
+The application must implement three separate time modes.
+
+--------------------------------------------------
+3.1 MODE A — ATHONITE EQUAL-HOUR TIME
+--------------------------------------------------
+
+This is the modern sunset-anchored clock used in much of Mount Athos.
+
+Rules:
+
+- The conceptual day begins at local sunset.
+- The zero point is the most recent valid sunset.
+- Every hour remains an ordinary 60-minute SI hour.
+- The clock is reset or adjusted at the following sunset.
+- The movement of sunset changes the relationship between Athonite and civil
+  time from day to day.
+- This is not the unequal temporal-hour system.
+
+Support these display conventions:
+
+A. Zero at sunset, 24-hour display
+   Sunset = 00:00
+
+B. Twelve at sunset, shifted 24-hour display
+   Sunset = 12:00
+
+C. Traditional repeated 12-hour dial
+   Sunset = 12:00, followed by 1 through 12 twice per cycle
+
+Internally retain:
+
+- anchor sunset instant
+- following sunset instant
+- elapsed SI duration since anchor
+- current displayed value
+- correction expected at the next sunset
+- whether a fallback solar event was used
+
+The interval between two successive sunsets can differ slightly from exactly
+24 civil hours. Preserve ordinary 60-minute hours and make the sunset
+adjustment transparent.
+
+Provide two advanced display policies:
+
+STRICT_EQUAL_HOURS
+
+- Use actual elapsed SI time since the most recent sunset.
+- Reset at the next sunset.
+- Permit a final value slightly below or above exactly 24:00 internally.
+- Clearly expose the daily sunset correction.
+
+WRAPPED_CLOCK
+
+- Display the elapsed value on a repeated 24-hour clock.
+- At the following sunset, reset exactly.
+- Show an information indicator explaining the small daily adjustment.
+
+Default to STRICT_EQUAL_HOURS in calculation data and a clear conventional
+display in the UI.
+
+Provide an optional sunrise-start variant for users or communities that
+explicitly select it. Do not enable it automatically.
+
+--------------------------------------------------
+3.2 MODE B — SEASONAL OR TEMPORAL HOURS
+--------------------------------------------------
+
+Divide daylight and nighttime separately into twelve equal sections.
+
+Definitions:
+
+dayDuration = sunset - sunrise
+nightDuration = nextSunrise - sunset
+
+dayTemporalHourDuration = dayDuration / 12
+nightTemporalHourDuration = nightDuration / 12
+
+During daylight:
+
+currentDayHour =
+    clamp(
+        1 + floor((now - sunrise) / dayTemporalHourDuration),
+        1,
+        12
+    )
+
+During nighttime:
+
+currentNightHour =
+    clamp(
+        1 + floor((now - sunset) / nightTemporalHourDuration),
+        1,
+        12
+    )
+
+Treat each interval as half-open:
+
+[start, end)
+
+except where an exact final endpoint must be represented for display.
+
+Return:
+
+- daylight or nighttime state
+- hour number 1 through 12
+- start instant
+- end instant
+- duration
+- progress from 0.0 to 1.0
+- civil start and end times
+- Athonite start and end times
+- previous and next temporal boundaries
+
+Display examples:
+
+“Day Hour 4 of 12”
+“Night Hour 7 of 12”
+“Current temporal hour: 52 civil minutes”
+“Ends at 14:23”
+
+Never describe a temporal hour as necessarily 60 minutes.
+
+--------------------------------------------------
+3.3 MODE C — CIVIL FIXED SCHEDULE
+--------------------------------------------------
+
+Allow a fully user-defined fixed civil schedule.
+
+This supports:
+
+- people who do not want solar scheduling
+- polar-day and polar-night fallback
+- parish timetables
+- personal prayer rules
+- accessibility and predictable routines
+- locations where solar calculations are not appropriate
+
+Allow one, two, or all three modes to be displayed simultaneously.
+
+==================================================
+4. LOCATION, COUNTRY, AND TIMEZONE
+==================================================
+
+GPS coordinates determine astronomical calculations.
+
+Country, language, Orthodox tradition, and calendar preference are separate
+settings.
+
+A Russian user traveling in Greece must be able to retain:
+
+- Russian interface language
+- Russian or custom office names
+- Old Calendar preference
+- personal prayer rules
+
+while using:
+
+- Greek coordinates
+- the local Greek IANA timezone
+- local Greek sunrise and sunset
+
+Location profile fields:
+
+- stable identifier
+- user-facing place name
+- latitude
+- longitude
+- optional altitude
+- IANA timezone identifier
+- optional country code
+- source:
+  - current device
+  - manual coordinates
+  - saved city
+  - imported location
+  - reference monastery
+- created timestamp
+- last verified timestamp
+- accuracy category
+- optional horizon offset
+- selected high-latitude policy
+- whether the timezone was selected manually
+
+For current location:
+
+- Request foreground or while-in-use location first.
+- Accept approximate location.
+- Do not request permanent background location during onboarding.
+- Use the operating system’s current IANA timezone by default.
+- Recalculate on app foreground.
+- Recalculate after a civil-date change.
+- Recalculate after a timezone change.
+- Recalculate after a significant known location change.
+- Recalculate after the user changes calculation settings.
+- Show the age and accuracy of cached location data.
+
+Optional Travel Mode:
+
+- Must be explicitly enabled.
+- Explain why location updates are helpful.
+- Use low-power significant-change mechanisms when available.
+- Do not continuously sample GPS.
+- Do not retain a travel history.
+- Save only the latest accepted location unless the user explicitly saves a
+  place.
+- Allow “Ask before changing active location”.
+
+When permission is denied:
+
+- Immediately offer manual location.
+- Offer a sample Mount Athos demonstration.
+- Keep all non-location features functional.
+- Do not block the home screen.
+
+For manual places:
+
+- Support latitude and longitude entry.
+- Support search through an optional city index or platform geocoder.
+- Store an explicit IANA timezone.
+- Never derive timezone from longitude alone.
+- If the timezone cannot be determined reliably, ask the user to select it.
+- Remember the timezone with the saved place.
+
+Country and city names may be obtained using an optional platform reverse
+geocoder. Failure to reverse-geocode must never block time calculation.
+
+On the web:
+
+- Require HTTPS for production location access.
+- Explain browser permission behavior.
+- Fall back to manual location.
+- Cache the last approved location locally.
+- Do not send coordinates to the optional push service.
+
+On watches:
+
+- Prefer the phone’s normalized active location and timezone.
+- Cache sufficient data for offline watch calculation.
+- Permit an on-watch refresh when platform permission and battery policy allow.
+- Never require constant watch GPS use.
+
+==================================================
+5. SOLAR CALCULATION ENGINE
+==================================================
+
+Create a pure, deterministic, offline shared calculation engine.
+
+Use a well-documented NOAA or Jean Meeus-style solar-position method.
+
+Default sunrise and sunset convention:
+
+solar zenith = approximately 90.833 degrees
+
+This convention represents the standard geometric treatment of:
+
+- average atmospheric refraction near the horizon
+- the apparent solar radius
+
+Internally:
+
+- Represent moments as UTC instants.
+- Use duration arithmetic on instants.
+- Convert to local civil time only at presentation and schedule boundaries.
+- Use IANA timezone rules.
+- Never manually add a fixed numeric UTC offset to simulate a timezone.
+- Correctly handle 23-hour and 25-hour local civil days.
+- Correctly handle the International Date Line.
+- Search adjacent dates robustly when the local civil date and UTC date differ.
+
+Calculate:
+
+- previous sunrise
+- previous sunset
+- current-date sunrise
+- solar noon
+- current-date sunset
+- following sunrise
+- following sunset
+- mathematical night midpoint
+- daylight duration
+- nighttime duration
+- twelve day-hour boundaries
+- twelve night-hour boundaries
+- optional civil dawn and dusk
+- optional nautical dawn and dusk
+- optional astronomical dawn and dusk
+
+Do not call a remote sunrise/sunset service for normal operation.
+
+Expose domain APIs similar to:
+
+SolarEvents calculateSolarEvents(
+    LocalDate localDate,
+    Coordinates coordinates,
+    TimeZoneId timeZone,
+    SolarOptions options
+)
+
+SurroundingSolarEvents calculateSurroundingSolarEvents(
+    Instant now,
+    Coordinates coordinates,
+    TimeZoneId timeZone,
+    SolarOptions options
+)
+
+AthoniteClockState calculateAthoniteTime(
+    Instant now,
+    SurroundingSolarEvents events,
+    AthoniteOptions options
+)
+
+TemporalHourState calculateTemporalHour(
+    Instant now,
+    SurroundingSolarEvents events
+)
+
+DailyOfficeSchedule calculateOfficeSchedule(
+    LiturgicalDate liturgicalDate,
+    SurroundingSolarEvents events,
+    OfficeRuleSet rules
+)
+
+SolarOptions must support:
+
+- standard sunrise/sunset
+- optional observer elevation
+- optional user-defined horizon correction
+- optional event offsets
+- twilight calculations
+- precision metadata
+- algorithm version
+
+Display a calculation-details screen containing:
+
+- coordinates
+- timezone
+- solar algorithm
+- solar zenith
+- event instants
+- location age
+- calculation timestamp
+- whether elevation was used
+- whether a polar fallback was used
+- user offsets
+- expected limitations
+
+Explain that actual visible sunrise and sunset can differ because of:
+
+- mountains
+- buildings
+- local terrain
+- weather
+- atmospheric conditions
+- observer elevation
+
+Allow an advanced user to apply separate offsets to:
+
+- sunrise
+- sunset
+- dawn
+- dusk
+
+Do not silently apply those offsets.
+
+==================================================
+6. POLAR AND HIGH-LATITUDE LOCATIONS
+==================================================
+
+Detect:
+
+- polar day
+- polar night
+- missing sunrise
+- missing sunset
+- numerically unstable events
+- twilight-only conditions
+
+Never fabricate a sunrise or sunset without an explicit policy.
+
+When required solar events do not exist, show:
+
+“Sunset does not occur at this location on this date. Select a high-latitude
+calculation rule.”
+
+Provide these selectable policies:
+
+1. FIXED_CIVIL_SCHEDULE
+2. NEAREST_VALID_DATE
+3. REFERENCE_LATITUDE_SAME_LONGITUDE
+4. SAVED_REFERENCE_LOCATION
+5. DISABLE_SOLAR_REMINDERS
+6. MANUAL_SOLAR_EVENTS
+
+For REFERENCE_LATITUDE_SAME_LONGITUDE:
+
+- Let the user select the reference latitude.
+- Preserve longitude and timezone handling.
+- Clearly label all resulting events as synthetic fallback events.
+
+For SAVED_REFERENCE_LOCATION:
+
+- Allow a city, parish, monastery, or personal reference place.
+- Show that reference place on every affected occurrence.
+
+Remember the policy per saved location.
+
+Every affected office occurrence must retain:
+
+- fallback type
+- fallback source
+- original location
+- reference location, if used
+- explanation text
+
+==================================================
+7. ORTHODOX DAILY OFFICE CATALOG
+==================================================
+
+Create stable identifiers:
+
+- vespers
+- compline
+- midnight_office
+- matins
+- first_hour
+- third_hour
+- sixth_hour
+- ninth_hour
+- typika
+- divine_liturgy
+- custom_office
+
+Seed office names as follows.
+
+ENGLISH
+
+- Vespers
+- Compline
+- Midnight Office
+- Matins / Orthros
+- First Hour
+- Third Hour
+- Sixth Hour
+- Ninth Hour
+- Typika
+- Divine Liturgy
+
+GREEK
+
+- Ἑσπερινός
+- Ἀπόδειπνον
+- Μεσονυκτικόν
+- Ὄρθρος
+- Πρώτη Ὥρα
+- Τρίτη Ὥρα
+- Ἕκτη Ὥρα
+- Ἐνάτη Ὥρα
+- Τυπικά
+- Θεία Λειτουργία
+
+RUSSIAN
+
+- Вечерня
+- Повечерие
+- Полунощница
+- Утреня
+- Первый час
+- Третий час
+- Шестой час
+- Девятый час
+- Изобразительны
+- Божественная литургия
+
+FRENCH
+
+- Vêpres
+- Complies
+- Office de minuit
+- Matines / Orthros
+- Première Heure
+- Troisième Heure
+- Sixième Heure
+- Neuvième Heure
+- Typika
+- Divine Liturgie
+
+Store:
+
+- localized name
+- optional transliteration
+- short original description
+- category
+- display order
+- icon token
+- default enabled state
+- whether it may be imported from a parish schedule
+- whether it is part of the standard daily cycle
+
+Do not bundle full service texts in V1.
+
+Create a future content-provider interface for:
+
+- licensed texts
+- public-domain texts
+- scripture readings
+- audio
+- chants
+
+No content provider may be enabled without verified rights and attribution.
+
+==================================================
+8. TRADITION PROFILES
+==================================================
+
+Provide initial profiles:
+
+- Greek / Constantinopolitan
+- Russian / Slavic
+- Antiochian
+- Romanian
+- Serbian
+- Bulgarian
+- Georgian
+- Ukrainian
+- Jerusalem
+- OCA / English
+- Finnish Orthodox / Custom Calendar
+- Generic Byzantine Rite
+- Fully Custom
+
+A profile may define initial defaults for:
+
+- office names
+- transliterations
+- language
+- ordering
+- grouping
+- display terminology
+- fixed-feast calendar
+- Paschalion
+- sample schedule rules
+
+A profile must not:
+
+- override GPS location
+- choose a jurisdiction based only on country
+- imply every parish in that tradition follows the same schedule
+- prevent user editing
+- silently change after travel
+
+For traditions with mixed calendar practice, show a calendar choice rather
+than assuming one universal rule.
+
+OCA must default to “choose calendar” because parish practice can differ.
+
+==================================================
+9. OFFICE RULE ENGINE
+==================================================
+
+Do not hardcode one supposedly universal Orthodox timetable.
+
+Create a versioned, editable rule engine.
+
+Rule anchors must include:
+
+- sunrise
+- solar_noon
+- sunset
+- next_sunrise
+- previous_sunset
+- night_midpoint
+- civil_dawn
+- civil_dusk
+- temporal_day_boundary
+- temporal_night_boundary
+- fixed_civil_time
+- imported_calendar_event
+- another_office
+- manual_time
+
+Offsets must support:
+
+- civil minutes before or after
+- civil hours before or after
+- temporal day-hours before or after
+- temporal night-hours before or after
+- percentage of daylight
+- percentage of nighttime
+- no offset
+
+Each rule supports:
+
+- enabled or disabled
+- weekdays
+- date range
+- liturgical season
+- tradition profile
+- location profile
+- one-day exception
+- reminder lead times
+- quiet-hours behavior
+- label override
+- source
+- priority
+- conflict policy
+- manual override
+- reset-to-preset
+
+Provide a preset named:
+
+“Solar Canonical Hours — Suggested”
+
+Default mathematical mapping:
+
+- Vespers = sunset
+- Compline = sunset + 3 temporal night-hours
+- Midnight Office = midpoint between sunset and next sunrise
+- Matins = next sunrise - 3 temporal night-hours
+- First Hour = sunrise
+- Third Hour = sunrise + 3 temporal daylight hours
+- Sixth Hour = sunrise + 6 temporal daylight hours
+- Ninth Hour = sunrise + 9 temporal daylight hours
+- Typika = disabled and user-defined
+- Divine Liturgy = manual or imported only
+
+Clearly label this preset as:
+
+“A configurable solar mapping, not a universal parish or monastic timetable.”
+
+Provide additional empty or editable presets:
+
+- Personal Prayer Rule
+- Parish Schedule
+- Monastery Schedule
+- Weekday
+- Weekend
+- Sunday
+- Great Lent
+- Feast Day
+- Travel
+- Fixed Civil Schedule
+
+Allow copying and renaming presets.
+
+Divine Liturgy must never be assigned an allegedly universal astronomical time.
+It must be:
+
+- manually entered
+- imported from a calendar
+- copied from a parish preset
+
+==================================================
+10. LITURGICAL DATE AND CALENDAR MODEL
+==================================================
+
+Keep these concepts separate:
+
+- civil calendar date
+- ecclesiastical fixed-feast calendar
+- Paschalion
+- liturgical day boundary
+- external calendar provider
+
+Create CalendarProfile with:
+
+fixedCycleBasis:
+
+- GREGORIAN
+- JULIAN
+- REVISED_JULIAN
+- PROVIDER_DEFINED
+
+paschalionBasis:
+
+- TRADITIONAL_ORTHODOX_JULIAN
+- GREGORIAN
+- PROVIDER_DEFINED
+
+liturgicalDayBoundary:
+
+- SUNSET
+- CIVIL_MIDNIGHT
+- CUSTOM_FIXED_TIME
+
+Display options:
+
+- civil date only
+- ecclesiastical date only
+- both dates
+- liturgical date
+- provider date label
+
+When sunset is the selected liturgical boundary:
+
+- before sunset, liturgical date corresponds to the current ecclesiastical day
+- at and after sunset, the next liturgical day begins
+- use the active location’s sunset or explicit fallback policy
+- make the boundary visible in day details
+
+Do not hardcode a permanent 13-day Julian/Gregorian offset.
+
+Implement actual calendar conversion logic that remains correct when the
+difference changes in future centuries.
+
+Implement the actual Revised Julian leap-year rules or use a well-tested,
+compatible implementation. Do not treat Revised Julian as an eternal alias
+for Gregorian.
+
+Support a clearly documented date range of at least:
+
+1900 through 2199
+
+Prefer a wider range if the algorithms and tests support it safely.
+
+==================================================
+11. CALENDAR LITE — V1
+==================================================
+
+Implement Calendar Lite in V1.
+
+V1 must include:
+
+1. Pascha calculation
+2. The twelve Great Feasts
+3. Ecclesiastical New Year on September 1
+4. Important Paschal-cycle dates
+5. Civil and ecclesiastical date display
+6. User-created calendar events
+7. External .ics file import
+8. Optional .ics subscription
+9. Calendar export
+10. Parish and monastery schedule overlays
+11. Source labels and attribution
+12. Offline cache
+
+Pascha is separate from the twelve Great Feasts and must receive the highest
+visual prominence.
+
+--------------------------------------------------
+11.1 PASCHA
+--------------------------------------------------
+
+Implement:
+
+TRADITIONAL_ORTHODOX_JULIAN
+
+- Calculate the traditional Orthodox Paschalion using a documented,
+  well-tested Julian computus.
+- Convert the resulting Julian date to the user’s civil calendar for display.
+- Do not substitute Western Gregorian Easter calculation.
+
+GREGORIAN
+
+- Provide a separate Gregorian computus only for a profile or user who
+  explicitly chooses it.
+
+PROVIDER_DEFINED
+
+- Permit a reviewed calendar provider to supply the date.
+- Retain the locally calculated date for diagnostic comparison.
+- Show discrepancies rather than silently replacing data.
+
+Golden Pascha fixtures for traditional Orthodox calculation:
+
+- 2026-04-12
+- 2027-05-02
+- 2028-04-16
+- 2029-04-08
+- 2030-04-28
+
+Add historical and future fixtures beyond these years.
+
+--------------------------------------------------
+11.2 TWELVE GREAT FEASTS
+--------------------------------------------------
+
+Create stable feast identifiers and seed rules.
+
+Fixed feasts, expressed in the selected fixed-cycle calendar:
+
+- nativity_theotokos: September 8
+- elevation_cross: September 14
+- entrance_theotokos: November 21
+- nativity_christ: December 25
+- theophany: January 6
+- meeting_lord: February 2
+- annunciation: March 25
+- transfiguration: August 6
+- dormition: August 15
+
+Movable feasts based on Pascha:
+
+- palm_sunday: Pascha - 7 days
+- ascension: Pascha + 39 days
+- pentecost: Pascha + 49 days
+
+Include localized names in English, Greek, Russian, and French.
+
+--------------------------------------------------
+11.3 IMPORTANT MOVABLE DATES
+--------------------------------------------------
+
+Calculate and display at minimum:
+
+- Great Lent begins: Pascha - 48 days
+- Lazarus Saturday: Pascha - 8 days
+- Palm Sunday: Pascha - 7 days
+- Great and Holy Friday: Pascha - 2 days
+- Great and Holy Saturday: Pascha - 1 day
+- Pascha
+- Ascension: Pascha + 39 days
+- Pentecost: Pascha + 49 days
+- All Saints: Pascha + 56 days
+
+Treat these as calendar information.
+
+Do not automatically change office rules merely because one of these dates
+occurs. The user may opt into a seasonal schedule preset.
+
+--------------------------------------------------
+11.4 FASTING INFORMATION
+--------------------------------------------------
+
+V1 may display broad fasting-season date labels when supplied by:
+
+- a reviewed built-in calendar profile
+- an external provider
+- the user
+
+Do not provide individualized dietary or medical advice.
+
+Do not claim that fasting rules are identical across jurisdictions, parishes,
+monasteries, ages, health conditions, or pastoral circumstances.
+
+Do not automatically generate detailed food permissions in V1.
+
+A fasting label must include its source.
+
+==================================================
+12. EXTERNAL CALENDAR PROVIDERS
+==================================================
+
+Implement a provider architecture, not hardcoded website scraping.
+
+Provider interface:
+
+interface CalendarProvider {
+    id
+    displayName
+    jurisdictionLabel
+    description
+    sourceType
+    supportedLanguages
+    supportedCalendarProfiles
+    attribution
+    termsOrLicenseReference
+    refreshPolicy
+    fetchOrImport()
+    normalize()
+    validate()
+}
+
+Support source types:
+
+- local .ics file
+- remote HTTPS .ics subscription
+- platform calendar selection
+- manual events
+- bundled reviewed dataset
+- provider API, only when officially documented and permitted
+- link-only provider
+
+Initial provider slots:
+
+- GOARCH Digital Planner import
+- GOARCH calendar link
+- OCA calendar import or link
+- Custom Parish Calendar
+- Custom Monastery Calendar
+- Generic .ics Subscription
+- Manual Calendar
+
+For GOARCH:
+
+- Support importing an official user-obtained Planner .ics file or official
+  calendar subscription when available.
+- Provide a link-out option.
+- Do not scrape the Online Chapel or calendar pages.
+- Do not assume an unofficial private API.
+- The application must remain fully functional without GOARCH.
+
+For OCA:
+
+- Support an official machine-readable source if one is documented and
+  permitted.
+- Otherwise provide link-out, file import, or generic subscription.
+- Do not scrape daily pages.
+
+Imported provider events are read-only overlays by default.
+
+Provider events must never silently:
+
+- alter the prayer rule engine
+- change the user’s calendar profile
+- enable reminders
+- replace manually edited events
+- select a jurisdiction
+
+An imported event may offer:
+
+“Create a reminder”
+“Copy into my schedule”
+“Open source”
+“Hide this source”
+
+==================================================
+13. ICALENDAR IMPORT AND EXPORT
+==================================================
+
+Follow RFC 5545-compatible iCalendar behavior.
+
+Import at minimum:
+
+- VCALENDAR
+- VEVENT
+- UID
+- SUMMARY
+- DESCRIPTION
+- DTSTART
+- DTEND
+- DURATION
+- all-day VALUE=DATE events
+- TZID
+- UTC date-times
+- VTIMEZONE
+- RRULE
+- RDATE
+- EXDATE
+- RECURRENCE-ID
+- LOCATION
+- URL
+- CATEGORIES
+- STATUS
+- SEQUENCE
+- DTSTAMP
+- LAST-MODIFIED
+
+Use a maintained parser where appropriate.
+
+If implementing a parser:
+
+- validate input strictly
+- limit file size
+- limit recurrence expansion
+- prevent infinite recurrence processing
+- sanitize text and HTML
+- reject dangerous URLs
+- never execute embedded content
+- handle malformed files gracefully
+- preserve unknown harmless fields where practical
+
+Deduplicate imported events using:
+
+- provider identifier
+- UID
+- recurrence identifier
+- sequence
+- start value
+
+Do not deduplicate solely by title.
+
+For subscriptions:
+
+- HTTPS only by default
+- support ETag and Last-Modified
+- support manual refresh
+- show last successful refresh
+- retain the last valid offline copy
+- show errors without deleting cached data
+- provide unsubscribe and delete options
+
+For web CORS limitations:
+
+- support local .ics upload
+- support an optional secure backend fetcher
+- never silently proxy arbitrary URLs
+- protect any backend fetcher from SSRF
+- block localhost, private-network, metadata-service, and non-HTTPS targets
+  unless explicitly operating in local development
+
+Export:
+
+- selected prayer occurrences
+- selected office reminders
+- calendar events
+- feast days
+- parish events copied by the user
+
+Because solar office times change daily, export explicit occurrences for a
+selected date range rather than pretending they form a fixed recurring event.
+
+Date-range choices:
+
+- 7 days
+- 30 days
+- 90 days
+- one ecclesiastical year
+- custom range
+
+Export UTC instants for timed events where practical.
+
+Export all-day feast dates as DATE values.
+
+Support VALARM for user-selected reminder offsets.
+
+Add non-conflicting custom metadata such as:
+
+- X-BYZANTINE-OFFICE-ID
+- X-BYZANTINE-CALCULATION-MODE
+- X-BYZANTINE-LOCATION-ID
+- X-BYZANTINE-RULE-VERSION
+
+Do not include raw GPS coordinates in exported calendars unless the user
+explicitly enables location details.
+
+==================================================
+14. NATIVE CALENDAR INTEGRATION
+==================================================
+
+Calendar access is optional.
+
+iOS and iPadOS:
+
+- Use EventKit or the system event editor.
+- Prefer write-only or event-editor flows when read access is unnecessary.
+- Ask permission only after the user chooses an action that requires it.
+- Allow “Add this event” without requiring full calendar access where
+  supported.
+
+Android:
+
+- Prefer calendar insertion intents for isolated additions.
+- Do not request broad read/write calendar permission merely to add one event.
+- Use direct Calendar Provider access only for an explicitly enabled calendar
+  integration feature.
+
+Web:
+
+- Use .ics import and export.
+- Provide download/share behavior appropriate to the browser.
+
+Do not require native-calendar permission for the app’s internal calendar.
+
+==================================================
+15. REMINDERS, NOT ALARM-CLOCK ALARMS
+==================================================
+
+The user-facing term must be:
+
+“Reminder”
+
+Default behavior:
+
+- normal local notification
+- calm sound or silent
+- optional vibration or haptic
+- no endless ringing
+- no full-screen alarm presentation
+- no critical alert
+- no alarm-clock classification
+- no notification until the user opts in
+
+Reminder options:
+
+- exactly at office time
+- 5 minutes before
+- 10 minutes before
+- 15 minutes before
+- 30 minutes before
+- 60 minutes before
+- custom offset
+- multiple offsets
+- silent
+- sound
+- vibration
+- watch haptic
+- selected weekdays
+- quiet hours
+- temporary pause
+- skip today
+- snooze 5, 10, 15, or 30 minutes
+- privacy-safe lock-screen text
+
+Notification content may include:
+
+- localized office name
+- civil time
+- Athonite time
+- temporal hour
+- saved place name
+- countdown
+- source or rule label
+
+Actions:
+
+- Open
+- Remind Later
+- Skip Today
+- Mark as Done
+
+“Mark as Done” must remain private and must not create streaks or rankings.
+
+Use deterministic reminder identifiers derived from:
+
+- schedule version
+- location identifier
+- office identifier
+- occurrence instant
+- lead-time offset
+- destination device
+
+This must prevent duplicates after rescheduling.
+
+When schedules change:
+
+1. Identify obsolete pending reminders.
+2. Cancel them.
+3. Generate the new bounded schedule.
+4. Verify duplicate-free results.
+5. Persist the new schedule hash.
+
+When the application wakes after several reminders were missed:
+
+- Do not deliver a burst of old notifications.
+- Optionally show one quiet summary.
+- Default to discarding expired reminders.
+
+==================================================
+16. IOS AND WATCHOS REMINDERS
+==================================================
+
+Use native local-notification APIs.
+
+Maintain a bounded rolling schedule, initially seven days.
+
+Regenerate it after:
+
+- app launch
+- app foreground
+- location change
+- timezone change
+- civil-date change
+- settings change
+- calendar-provider refresh
+- rule change
+- notification-permission change
+
+Use background refresh only opportunistically.
+
+Do not promise that background execution occurs at an exact arbitrary time.
+
+Use app groups where appropriate for phone widgets.
+
+Use Watch Connectivity for phone-watch schedule and settings transfer.
+
+Prevent duplicate phone/watch notifications with this setting:
+
+- Let the operating system decide
+- Phone only
+- Watch only where supported
+- Both
+
+Document that actual delivery routing can depend on operating-system behavior.
+
+==================================================
+17. ANDROID AND WEAR OS REMINDERS
+==================================================
+
+Request notification permission contextually.
+
+Use WorkManager for:
+
+- deferred schedule regeneration
+- maintenance
+- provider refresh
+- retryable work
+
+Use AlarmManager only when needed to deliver a user-requested time-sensitive
+reminder.
+
+Default to battery-friendly scheduling.
+
+Provide an optional setting:
+
+“Exact reminders”
+
+Before requesting exact-alarm access:
+
+- explain why it is requested
+- explain battery and system-policy implications
+- allow the user to decline
+- retain functional approximate reminders
+
+Never make exact-alarm permission necessary for the app’s basic operation.
+
+Do not use:
+
+- a full-screen intent
+- setAlarmClock merely to appear as an alarm application
+- misleading alarm-clock UI
+
+Reschedule appropriately after:
+
+- reboot
+- application replacement
+- timezone change
+- date change
+- permission restoration
+
+Use Wear OS Data Layer for local Android phone-watch synchronization.
+
+Maintain local watch storage; Data Layer is a synchronization channel, not the
+watch database.
+
+==================================================
+18. WEB PWA AND WEB PUSH
+==================================================
+
+Build an installable PWA.
+
+Required PWA capabilities:
+
+- manifest
+- application icons
+- service worker
+- offline application shell
+- offline solar calculations
+- offline saved locations
+- offline schedule viewing
+- IndexedDB persistence
+- update notification
+- responsive phone/tablet/desktop layout
+- install guidance where useful
+
+Request web notification permission only after a direct user action.
+
+Clearly explain:
+
+- open-page timers are not reliable closed-browser reminders
+- service workers are event-driven and not continuously running
+- reliable closed-browser reminders generally require Web Push
+- browser and operating-system support varies
+- calendar export remains available as a fallback
+
+Create an optional Web Push service.
+
+The basic PWA must run without it.
+
+Optional push-service architecture:
+
+- TypeScript
+- small HTTP API
+- standards-based Web Push with VAPID
+- PostgreSQL or SQLite development adapter
+- scheduler worker
+- Dockerfile
+- Docker Compose local setup
+- health endpoint
+- migration scripts
+- deletion endpoint
+- rate limiting
+- encrypted transport
+- no analytics
+
+Store only:
+
+- random installation identifier
+- push subscription
+- precomputed reminder UTC instants
+- minimal localized notification payload
+- expiration
+- schedule version
+
+Do not store:
+
+- raw latitude
+- raw longitude
+- location history
+- Orthodox tradition unless strictly required
+- prayer-completion history
+
+The PWA calculates future reminders locally and uploads only the precomputed
+UTC reminder schedule after explicit consent.
+
+Provide:
+
+- unsubscribe
+- delete server data
+- schedule replacement
+- expired-subscription cleanup
+- VAPID key rotation documentation
+- .env.example
+- deployment instructions
+
+==================================================
+19. APPLE WATCH EXPERIENCE
+==================================================
+
+Build a native SwiftUI watchOS application.
+
+Main watch screen:
+
+- current Athonite time
+- current temporal hour
+- day or night state
+- next office
+- countdown
+- civil time of next office
+- sunrise
+- sunset
+- active location
+- data-freshness indicator
+
+Allow navigation through today’s offices with:
+
+- Digital Crown
+- swipe
+- accessible buttons
+
+Provide WidgetKit complications and supported Smart Stack widgets for:
+
+- next office
+- countdown to next office
+- current temporal-hour number
+- sunset countdown
+- sunrise countdown
+- Athonite hour
+- day/night state
+
+Use system-supported dynamic date and timer rendering where possible.
+
+Do not attempt to force a full complication refresh every second or minute.
+
+Precompute WidgetKit timelines around:
+
+- sunset
+- sunrise
+- temporal-hour boundaries
+- office boundaries
+- calendar-day changes
+
+The watch must retain enough information to remain useful when temporarily
+disconnected from the phone:
+
+- active coordinates
+- timezone identifier
+- current and next solar events
+- office-rule snapshot
+- next schedule occurrences
+- calendar summary
+- schedule version
+
+==================================================
+20. WEAR OS EXPERIENCE
+==================================================
+
+Build a native Compose for Wear OS application.
+
+Provide:
+
+- main watch application
+- complication data source
+- Wear OS Tile
+- notification actions
+- standalone cached calculations
+
+Main screen:
+
+- Athonite time
+- temporal hour
+- next office
+- countdown
+- civil event time
+- sunrise and sunset
+- schedule list
+- location freshness
+
+Complications:
+
+- next office
+- countdown
+- temporal-hour number
+- sunset countdown
+- Athonite hour
+
+Tile:
+
+- active place
+- Athonite time
+- current temporal hour
+- next two offices
+- sunrise and sunset
+
+Optimize for:
+
+- round and square displays
+- small screens
+- ambient mode
+- battery conservation
+- large touch targets
+- accessible labels
+
+==================================================
+21. PHONE AND TABLET USER EXPERIENCE
+==================================================
+
+Use a calm, respectful, highly legible design.
+
+Do not imitate a commercial alarm clock.
+
+Home-screen hierarchy:
+
+A. Active location and civil date
+B. Civil time
+C. Large Athonite time
+D. Current temporal hour and progress
+E. Next office and countdown
+F. Sunrise, solar noon, sunset
+G. Today’s office timeline
+H. Calendar Lite summary
+I. Data-source and fallback status
+
+Primary navigation:
+
+- Today
+- Schedule
+- Calendar
+- Solar Day
+- Locations
+- Settings
+
+Additional screens:
+
+- Office Details
+- Rule Editor
+- Reminder Settings
+- Calendar Providers
+- Calendar Profile
+- Tradition and Language
+- Time Modes
+- High-Latitude Rules
+- Calculation Details
+- Import and Export
+- Privacy
+- About and Methodology
+
+Every office occurrence must be tappable.
+
+Office Details displays:
+
+- office name
+- civil instant
+- Athonite time
+- temporal-hour position
+- rule
+- anchor
+- offsets
+- location
+- timezone
+- liturgical date
+- calendar labels
+- fallback state
+- reminder state
+- edit action
+
+Calendar screens:
+
+- month view
+- agenda/list view
+- day view
+- next important date
+- Pascha countdown
+- source filters
+- civil/ecclesiastical dual dates
+
+Differentiate visually between:
+
+- built-in calculated feast
+- provider event
+- parish event
+- user event
+- office occurrence
+
+Do not rely on color alone.
+
+==================================================
+22. SOLAR-DAY VISUALIZATION
+==================================================
+
+Create an accessible visual representation of:
+
+- twelve daylight temporal hours
+- twelve nighttime temporal hours
+- sunrise
+- sunset
+- solar noon
+- night midpoint
+- current position
+- office markers
+- civil and liturgical date boundary
+
+Possible formats:
+
+- circular 24-hour dial
+- horizontal day/night timeline
+
+Provide an accessible text equivalent for every visual value.
+
+Support reduced-motion mode.
+
+Do not animate continuously when the user has enabled reduced motion.
+
+==================================================
+23. ONBOARDING
+==================================================
+
+Onboarding sequence:
+
+1. Welcome and purpose
+2. Explain Athonite equal-hour time
+3. Explain temporal hours
+4. Choose current or manual location
+5. Confirm timezone
+6. Choose language
+7. Choose tradition profile or Generic
+8. Choose calendar profile
+9. Preview office schedule
+10. Enable selected reminders
+11. Optional calendar-provider setup
+12. Privacy summary
+13. Complete
+
+Do not request all permissions at launch.
+
+Request permissions when the user reaches the related action.
+
+Offer:
+
+“Explore with Mount Athos sample data”
+
+Allow onboarding to be skipped.
+
+==================================================
+24. LOCALIZATION
+==================================================
+
+Complete V1 interface localization:
+
+- English
+- Greek
+- Russian
+- French
+
+Prepare structured resources for later:
+
+- Arabic
+- Romanian
+- Serbian Cyrillic
+- Serbian Latin
+- Bulgarian
+- Georgian
+- Ukrainian
+
+Use locale-aware:
+
+- date formatting
+- time formatting
+- number formatting
+- pluralization
+- weekday names
+- month names
+
+Support:
+
+- 12-hour civil format
+- 24-hour civil format
+- language-independent Athonite display options
+- right-to-left readiness
+- Unicode normalization
+
+Do not machine-generate full liturgical texts.
+
+Create:
+
+docs/LOCALIZATION_GUIDE.md
+docs/LITURGICAL_GLOSSARY.md
+
+Mark all translations as requiring native-speaker review before final store
+publication.
+
+==================================================
+25. ACCESSIBILITY
+==================================================
+
+Support:
+
+- VoiceOver
+- TalkBack
+- watch screen-reader labels
+- dynamic type
+- Android font scaling
+- keyboard navigation on web
+- visible focus
+- reduced motion
+- high contrast
+- sufficient touch targets
+- semantic headings
+- alternative text
+- non-color status indicators
+
+The temporal clock visualization must have a text equivalent such as:
+
+“Night Hour 7 of 12. It began at 01:14 and ends at 02:07. Fifty-eight percent
+complete.”
+
+All complications, widgets, and Tiles require meaningful accessibility labels.
+
+==================================================
+26. PRIVACY AND SECURITY
+==================================================
+
+Default state:
+
+- no account
+- no analytics
+- no advertising
+- no tracking
+- no cloud synchronization
+- no location transmission
+- no external calendar provider
+- no notification permission
+- local storage only
+
+Persist locally:
+
+- settings
+- active location
+- saved locations
+- office rules
+- calculated schedule cache
+- reminder identifiers
+- calendar-profile selection
+- imported calendar cache
+- provider configuration
+- watch synchronization state
+
+Do not persist:
+
+- continuous location history
+- unnecessary background coordinates
+- prayer-completion analytics
+- behavioral profiles
+
+Provide:
+
+- Delete all local data
+- Delete imported calendars
+- Delete saved locations
+- Delete push-service data
+- Export settings
+- Import settings
+- Reset to defaults
+
+Protect secrets with:
+
+- Apple Keychain where appropriate
+- Android Keystore-backed storage where appropriate
+- secure server secret management
+- HTTPS
+- no credentials in logs
+
+Sanitize all external calendar content.
+
+Do not render imported HTML without sanitization.
+
+Create:
+
+- privacy policy draft
+- Apple privacy-manifest preparation notes
+- Google Play Data Safety draft
+- permission rationale documentation
+- threat model
+- data-flow diagram
+- third-party dependency inventory
+- third-party notices
+
+Files:
+
+docs/PRIVACY.md
+docs/SECURITY.md
+docs/THREAT_MODEL.md
+docs/DATA_FLOW.md
+docs/PERMISSIONS.md
+THIRD_PARTY_NOTICES.md
+
+==================================================
+27. SHARED DOMAIN MODEL
+==================================================
+
+Use versioned serializable models.
+
+At minimum:
+
+Coordinates
+LocationProfile
+SolarOptions
+SolarEvent
+SolarEvents
+SurroundingSolarEvents
+AthoniteOptions
+AthoniteClockState
+TemporalHourState
+OfficeDefinition
+OfficeRule
+OfficeRuleSet
+OfficeOccurrence
+DailyOfficeSchedule
+ReminderRule
+ScheduledReminder
+TraditionProfile
+CalendarProfile
+LiturgicalDate
+FeastDefinition
+CalendarEvent
+CalendarSource
+CalendarSubscription
+HighLatitudePolicy
+CalculationMetadata
+ScheduleSnapshot
+ScheduleVersion
+
+OfficeOccurrence must include:
+
+- stable occurrence ID
+- office ID
+- display label
+- UTC instant
+- civil local date-time
+- timezone ID
+- Athonite value
+- temporal-hour state
+- location ID
+- rule ID
+- calendar labels
+- source
+- calculation metadata
+- fallback metadata
+- reminder metadata
+
+Generate a deterministic schedule hash from normalized schedule inputs.
+
+Create JSON Schemas for:
+
+- settings export
+- schedule snapshot
+- external wearable schedule
+- push schedule
+- provider-normalized calendar events
+
+Version every external schema.
+
+==================================================
+28. ARCHITECTURE
+==================================================
+
+Use a monorepo resembling:
+
+/
+  README.md
+  LICENSE_DECISION.md
+  THIRD_PARTY_NOTICES.md
+  Makefile
+  .editorconfig
+  .gitignore
+  .github/
+    workflows/
+  gradle/
+  shared/
+    byzantine-time-core/
+    calendar-core/
+    schedule-core/
+    test-fixtures/
+  apps/
+    apple/
+      ByzantineHours.xcworkspace
+      ios/
+      watchos/
+      widgets/
+    android/
+      mobile/
+      wear/
+      widgets/
+    web/
+  services/
+    web-push/
+  packages/
+    localization/
+    schemas/
+  docs/
+  scripts/
+  test-data/
+
+Use Kotlin Multiplatform for pure shared logic:
+
+- solar calculations
+- Athonite time
+- temporal hours
+- office rules
+- Pascha
+- Julian/Gregorian/Revised Julian conversion
+- schedule generation
+- normalized models
+- serialization
+- golden fixtures
+
+Targets:
+
+- Android/JVM
+- iOS device and simulator
+- watchOS device and simulator where supported
+- Kotlin/JS ES module for web
+
+Use:
+
+- SwiftUI for iOS and iPadOS
+- SwiftUI and WidgetKit for watchOS
+- Jetpack Compose for Android
+- Compose for Wear OS
+- React and TypeScript for the PWA
+
+Do not force a shared UI framework onto watch platforms merely to claim more
+code sharing.
+
+Share domain logic; keep platform experience native.
+
+Expose the KMP JavaScript target as an ES module consumed by the React app.
+
+If a timezone-library limitation prevents identical implementation on one
+target:
+
+- preserve one normative algorithm specification
+- use the platform’s IANA zone rules through an adapter
+- run identical golden fixtures
+- document the boundary
+- never silently use a fixed UTC offset
+
+Core interfaces:
+
+Clock
+LocationProvider
+TimeZoneProvider
+SolarCalculator
+OfficeScheduleCalculator
+CalendarEngine
+CalendarProvider
+ReminderScheduler
+PersistenceRepository
+WatchSyncAdapter
+PushScheduleClient
+
+Inject Clock in all tests.
+
+==================================================
+29. PLATFORM STORAGE
+==================================================
+
+Use platform-appropriate local storage behind repository interfaces.
+
+Apple:
+
+- local application storage
+- App Group storage for widgets where necessary
+- Watch Connectivity for phone-watch transfer
+- Keychain for sensitive tokens
+
+Android:
+
+- Room or equivalent structured storage
+- DataStore for settings
+- Wear OS local database
+- Android Data Layer for synchronization
+- Keystore-backed secure storage where required
+
+Web:
+
+- IndexedDB
+- Cache Storage
+- local service-worker cache
+- secure storage limitations documented
+
+Persist normalized UTC instants and IANA timezone identifiers.
+
+Do not persist only formatted local strings.
+
+Implement schema migrations.
+
+==================================================
+30. NETWORKING
+==================================================
+
+Core calculations require no network.
+
+Network activity is permitted only for explicitly enabled features:
+
+- calendar subscription refresh
+- optional Web Push
+- optional geocoding or city lookup
+- opening source links
+- future reviewed content providers
+
+Every network request must:
+
+- use HTTPS
+- have a timeout
+- have bounded retries
+- expose errors
+- support cancellation
+- avoid logging sensitive payloads
+
+Provide a network-disabled test configuration proving that core features work.
+
+==================================================
+31. TESTING
+==================================================
+
+Create:
+
+- common unit tests
+- platform unit tests
+- integration tests
+- UI tests
+- golden tests
+- property-based tests where useful
+- notification-scheduling tests
+- calendar-import tests
+- accessibility checks
+- web end-to-end tests
+
+--------------------------------------------------
+31.1 SOLAR TESTS
+--------------------------------------------------
+
+Test:
+
+- Mount Athos / Hilandar region
+- Athens
+- Moscow
+- New York
+- Sydney
+- Quito or another near-equatorial location
+- Tromsø
+- Kiritimati or another Date Line location
+- a location with a timezone politically far from solar longitude
+
+Dates:
+
+- equinoxes
+- solstices
+- DST spring transition
+- DST autumn transition
+- leap day
+- year boundary
+
+Validate representative sunrise, sunset, and solar-noon values against trusted
+NOAA or U.S. Naval Observatory reference fixtures.
+
+Set a documented tolerance appropriate to the chosen algorithm.
+
+Do not use live network calls inside deterministic tests.
+
+--------------------------------------------------
+31.2 ATHONITE TIME TESTS
+--------------------------------------------------
+
+Test:
+
+- exact sunset maps to configured zero
+- one SI hour after sunset advances exactly one hour
+- minutes remain ordinary SI minutes
+- reset at following sunset
+- small sunset-to-sunset correction
+- zero-at-sunset display
+- twelve-at-sunset display
+- repeated 12-hour dial
+- optional sunrise-start variant
+- timezone changes
+- DST changes
+- fallback sunset
+
+--------------------------------------------------
+31.3 TEMPORAL-HOUR TESTS
+--------------------------------------------------
+
+Test:
+
+- twelve sections exactly cover daylight
+- twelve sections exactly cover nighttime
+- no gaps
+- no overlaps
+- boundaries are monotonic
+- progress remains between 0 and 1
+- day and night hour lengths differ seasonally
+- equatorial values are approximately balanced
+- southern-hemisphere seasons behave correctly
+- polar states invoke explicit policy
+
+--------------------------------------------------
+31.4 OFFICE-SCHEDULE TESTS
+--------------------------------------------------
+
+Test:
+
+- office ordering
+- cross-midnight schedules
+- Vespers at sunset
+- solar preset rules
+- fixed schedule
+- temporal offsets
+- civil offsets
+- imported parish event
+- user override
+- weekday exception
+- seasonal preset
+- disabled office
+- fallback provenance
+
+--------------------------------------------------
+31.5 CALENDAR TESTS
+--------------------------------------------------
+
+Test:
+
+- Gregorian conversion
+- Julian conversion
+- Revised Julian conversion
+- no permanent 13-day assumption
+- century boundaries
+- liturgical date rollover at sunset
+- fixed feast conversion
+- movable feast offsets
+- Pascha fixtures
+- ecclesiastical New Year
+- civil and ecclesiastical dual display
+- provider-defined Pascha discrepancy handling
+
+--------------------------------------------------
+31.6 ICALENDAR TESTS
+--------------------------------------------------
+
+Test:
+
+- all-day events
+- UTC events
+- TZID events
+- VTIMEZONE
+- recurrence
+- exclusions
+- modified recurrence
+- duplicate UID
+- sequence update
+- malformed input
+- oversized input
+- recurrence explosion protection
+- unsafe HTML
+- unsafe URL
+- import/export round trip
+- VALARM
+- explicit solar occurrence export
+
+--------------------------------------------------
+31.7 REMINDER TESTS
+--------------------------------------------------
+
+Test:
+
+- duplicate prevention
+- schedule replacement
+- cancellation
+- multiple lead times
+- quiet hours
+- snooze
+- skip today
+- permission denied
+- exact-reminder permission denied
+- reboot rescheduling
+- timezone change
+- location change
+- stale web-push schedule
+- phone/watch routing preference
+- missed-reminder suppression
+- calendar-provider event update
+
+--------------------------------------------------
+31.8 PRIVACY TESTS
+--------------------------------------------------
+
+Verify:
+
+- no raw coordinates leave the device by default
+- web push payload contains no coordinates
+- location history is not accumulated
+- delete-all-data works
+- provider unsubscribe deletes cached configuration
+- logs do not contain push endpoints or location
+- analytics are absent or null by default
+
+--------------------------------------------------
+31.9 ACCESSIBILITY AND LOCALIZATION TESTS
+--------------------------------------------------
+
+Test:
+
+- all four V1 languages
+- long Greek and Russian labels
+- French punctuation
+- RTL readiness
+- dynamic type
+- Android large font
+- keyboard navigation
+- visible focus
+- screen-reader names
+- 12-hour and 24-hour civil formats
+- reduced motion
+- non-color status communication
+
+==================================================
+32. CI AND QUALITY
+==================================================
+
+Create GitHub Actions or equivalent CI.
+
+Linux job:
+
+- formatting
+- static analysis
+- common tests
+- JVM tests
+- JavaScript tests
+- Android build
+- Wear OS build
+- web build
+- PWA tests
+- optional push-service tests
+
+macOS job:
+
+- KMP Apple framework build
+- iOS simulator build
+- iOS tests
+- watchOS simulator build
+- watchOS tests where supported
+- widget-extension build
+
+Use unsigned simulator builds in CI.
+
+Add:
+
+- Gradle wrapper
+- dependency locking
+- npm or pnpm lockfile
+- Swift package resolution file where applicable
+- linting
+- formatting
+- test coverage report
+- software bill of materials where practical
+- dependency-license report
+
+Do not automatically update major dependency versions without tests.
+
+==================================================
+33. BUILD AND RUN EXPERIENCE
+==================================================
+
+Provide top-level commands such as:
+
+make bootstrap
+make test
+make web
+make android
+make wear
+make apple-simulator
+make watch-simulator
+make push-service
+make ci
+
+These commands may delegate to platform-native tools.
+
+Document exact commands for:
+
+- web development server
+- production PWA build
+- Android emulator
+- Android physical phone
+- Wear OS emulator
+- Wear OS physical watch
+- iPhone simulator
+- physical iPhone
+- Apple Watch simulator
+- paired physical Apple Watch
+- optional push-service development
+- production deployment
+
+Create:
+
+docs/RUN_WEB.md
+docs/RUN_ANDROID.md
+docs/RUN_WEAR_OS.md
+docs/RUN_IPHONE.md
+docs/RUN_APPLE_WATCH.md
+docs/WEB_PUSH.md
+docs/CALENDAR_PROVIDERS.md
+
+==================================================
+34. DOCUMENTATION
+==================================================
+
+Generate:
+
+README.md
+docs/ARCHITECTURE.md
+docs/CALCULATION_METHOD.md
+docs/ATHONITE_VS_TEMPORAL.md
+docs/SOLAR_ACCURACY.md
+docs/OFFICE_RULES.md
+docs/CALENDAR.md
+docs/PASCHALION.md
+docs/CALENDAR_PROVIDERS.md
+docs/ICALENDAR.md
+docs/HIGH_LATITUDES.md
+docs/REMINDER_MATRIX.md
+docs/WATCH_SYNC.md
+docs/PRIVACY.md
+docs/SECURITY.md
+docs/TESTING.md
+docs/LOCALIZATION_GUIDE.md
+docs/LITURGICAL_GLOSSARY.md
+docs/RELEASE_CHECKLIST.md
+docs/KNOWN_LIMITATIONS.md
+docs/FUTURE_ROADMAP.md
+docs/SOURCES.md
+
+In SOURCES.md, record:
+
+- official technical documentation consulted
+- astronomical reference method
+- Orthodox calendar validation sources
+- access date
+- what each source was used to validate
+
+Do not copy long copyrighted passages.
+
+==================================================
+35. V1 NON-SCOPE
+==================================================
+
+Do not implement these as authoritative V1 features:
+
+- full Orthodox typikon automation
+- complete saints database
+- complete daily scripture-reading database
+- full fasting-food rule engine
+- automatic service-rank determination
+- automatic parish detection
+- automatic jurisdiction detection
+- automatic spiritual guidance
+- full licensed prayer books
+- public social network
+- prayer streaks
+- cloud account system
+- direct Garmin application
+- direct Fitbit application
+- direct Huawei-watch application
+
+Provide interfaces and documentation for later expansion without presenting
+unfinished features as complete.
+
+==================================================
+36. IMPLEMENTATION MILESTONES
+==================================================
+
+Implement all milestones in one repository and in this order.
+
+MILESTONE 1 — CORE
+
+- solar engine
+- Athonite clock
+- temporal hours
+- office rule engine
+- calendar conversions
+- Pascha
+- Great Feasts
+- schedule models
+- golden fixtures
+- shared tests
+
+MILESTONE 2 — WEB PWA
+
+- onboarding
+- current and manual location
+- Today screen
+- schedule
+- Calendar Lite
+- .ics import/export
+- offline service worker
+- local persistence
+- browser notifications while supported
+- English, Greek, Russian, French
+
+MILESTONE 3 — MOBILE
+
+- native iOS/iPadOS app
+- native Android app
+- local reminders
+- location integration
+- schedule editing
+- calendar integration
+- widgets
+- native accessibility
+
+MILESTONE 4 — WATCHES
+
+- watchOS app
+- Apple complications
+- Watch Connectivity
+- Wear OS app
+- Wear complications
+- Wear Tile
+- Data Layer synchronization
+- offline watch cache
+
+MILESTONE 5 — OPTIONAL WEB PUSH
+
+- subscription API
+- scheduler
+- secure storage
+- Docker environment
+- deletion
+- PWA integration
+- deployment guide
+
+MILESTONE 6 — RELEASE HARDENING
+
+- accessibility review
+- localization audit
+- privacy review
+- security review
+- CI
+- release documentation
+- store metadata drafts
+- final build and test report
+
+Do not postpone the calculation engine in favor of polished mockups.
+
+==================================================
+37. DEFINITION OF DONE
+==================================================
+
+The project is complete only when:
+
+- shared calculation tests pass
+- Athonite and temporal modes remain distinct
+- GPS and manual location both work
+- IANA timezone handling works
+- DST tests pass
+- Date Line tests pass
+- polar fallback is explicit
+- all eight daily offices exist
+- every office rule is editable
+- Divine Liturgy remains manual/imported
+- Calendar Lite works offline
+- Pascha fixtures pass
+- Great Feasts display correctly
+- civil and ecclesiastical dates display correctly
+- .ics import and export work
+- GOARCH is treated as optional import/link integration
+- no website scraping exists
+- local reminders work on iOS and Android
+- optional exact Android reminders degrade gracefully
+- the PWA installs and works offline
+- the PWA explains closed-browser reminder limitations
+- optional Web Push stores no coordinates
+- watchOS and Wear OS projects exist
+- phone-watch schedule synchronization exists
+- complications or Tiles are implemented
+- no account is required
+- location is not transmitted by default
+- location history is not stored
+- all local data can be deleted
+- English, Greek, Russian, and French resources exist
+- accessibility labels exist
+- CI configuration exists
+- build results are honestly reported
+- critical calculations contain no placeholders
+- signing-only steps are documented separately
+
+==================================================
+38. FINAL COMPLETION REPORT
+==================================================
+
+After implementing the repository, return:
+
+1. Repository tree
+2. Architecture summary
+3. Implemented features
+4. Calculation-method summary
+5. Calendar implementation summary
+6. Reminder behavior by platform
+7. Watch behavior by platform
+8. Privacy behavior
+9. Exact dependency versions
+10. Exact commands executed
+11. Test results, including counts
+12. Build results per target
+13. Targets not verified and why
+14. Exact commands needed to verify them
+15. Known limitations
+16. Signing and store-distribution steps remaining
+17. Next recommended engineering milestone
+
+Do not replace exact results with phrases such as:
+
+- “should work”
+- “appears correct”
+- “likely builds”
+- “production ready”
+
+Use one of:
+
+- Verified passing
+- Verified failing
+- Generated but not verified
+- Not implemented
+
+Begin by creating the repository and implementing Milestone 1. Continue through
+all milestones without asking for confirmation.
