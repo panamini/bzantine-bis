@@ -1,0 +1,12 @@
+[
+  {
+    "id": "kiritimati-utc-previous-day",
+    "instant": "2025-12-31T10:30:00Z",
+    "timeZone": "Pacific/Kiritimati",
+    "expectedLocalDate": "2026-01-01",
+    "sourceName": "IANA timezone behavior via ECMAScript Intl",
+    "sourceUrl": "https://tc39.es/ecma402/#datetimeformat-objects",
+    "accessDate": "2026-06-25",
+    "notes": "UTC previous day maps to New Year in UTC+14."
+  }
+]

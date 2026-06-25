@@ -1,0 +1,12 @@
+[
+  { "year": 2000, "expectedGregorian": "2000-04-30", "sourceName": "Orthodox Christian Faith Pascha date table", "sourceUrl": "https://orthodoxchristian.info/pages/Pascha_dates.htm", "accessDate": "2026-06-25", "notes": "Historical 21st-century fixture." },
+  { "year": 2010, "expectedGregorian": "2010-04-04", "sourceName": "Orthodox Christian Faith Pascha date table", "sourceUrl": "https://orthodoxchristian.info/pages/Pascha_dates.htm", "accessDate": "2026-06-25", "notes": "Earliest Orthodox Pascha in the 2000-2050 table." },
+  { "year": 2016, "expectedGregorian": "2016-05-01", "sourceName": "Orthodox Christian Faith Pascha date table", "sourceUrl": "https://orthodoxchristian.info/pages/Pascha_dates.htm", "accessDate": "2026-06-25", "notes": "Late Pascha fixture." },
+  { "year": 2026, "expectedGregorian": "2026-04-12", "sourceName": "Original project golden fixture", "sourceUrl": "archived-report-bundle/Texte collé.txt", "accessDate": "2026-06-25", "notes": "Golden fixture from the archived implementation prompt." },
+  { "year": 2027, "expectedGregorian": "2027-05-02", "sourceName": "Original project golden fixture", "sourceUrl": "archived-report-bundle/Texte collé.txt", "accessDate": "2026-06-25", "notes": "Golden fixture from the archived implementation prompt." },
+  { "year": 2028, "expectedGregorian": "2028-04-16", "sourceName": "Original project golden fixture", "sourceUrl": "archived-report-bundle/Texte collé.txt", "accessDate": "2026-06-25", "notes": "Golden fixture from the archived implementation prompt." },
+  { "year": 2029, "expectedGregorian": "2029-04-08", "sourceName": "Original project golden fixture", "sourceUrl": "archived-report-bundle/Texte collé.txt", "accessDate": "2026-06-25", "notes": "Golden fixture from the archived implementation prompt." },
+  { "year": 2030, "expectedGregorian": "2030-04-28", "sourceName": "Original project golden fixture", "sourceUrl": "archived-report-bundle/Texte collé.txt", "accessDate": "2026-06-25", "notes": "Golden fixture from the archived implementation prompt." },
+  { "year": 2037, "expectedGregorian": "2037-04-05", "sourceName": "Orthodox Paschalion table 1900-2100", "sourceUrl": "https://words-of-doom.livejournal.com/22223.html", "accessDate": "2026-06-25", "notes": "Future early Pascha fixture." },
+  { "year": 2038, "expectedGregorian": "2038-04-25", "sourceName": "Orthodox Paschalion table 1900-2100", "sourceUrl": "https://words-of-doom.livejournal.com/22223.html", "accessDate": "2026-06-25", "notes": "Future late Pascha fixture." }
+]

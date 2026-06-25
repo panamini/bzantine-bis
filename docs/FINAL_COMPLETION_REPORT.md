@@ -21,6 +21,7 @@ This branch reconstructs a runnable web/core MVP from the report-only repository
 ## Verified Failing
 
 - `npm --workspace apps/web build`: invalid npm shorthand; use `npm --workspace apps/web run build`.
+- PR #2 RED gate: `npm --workspace shared/core test` failed after adding fixtures because Sydney local solar events landed on the wrong local date and temporal boundary coverage exposed a millisecond indexing issue. The same target passed after the minimal core fix.
 
 ## Generated But Not Verified
 
@@ -30,3 +31,6 @@ This branch reconstructs a runnable web/core MVP from the report-only repository
 ## Not Implemented
 
 - iOS, Android, watchOS, Wear OS, widgets, KMP, signing, store release.
+- Complete iCalendar recurrence and custom `VTIMEZONE`.
+- Full high-latitude fallback policy execution.
+- Complete Revised Julian calendar implementation.
