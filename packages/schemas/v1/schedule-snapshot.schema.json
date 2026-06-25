@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://byzantine-hours.invalid/schemas/v1/schedule-snapshot.schema.json",
+  "title": "Byzantine Hours Schedule Snapshot",
+  "type": "object",
+  "required": ["version", "generatedAt", "timeZone", "schedule"],
+  "properties": {
+    "version": { "const": 1 },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "timeZone": { "type": "string" },
+    "schedule": { "type": "object" }
+  },
+  "additionalProperties": false
+}

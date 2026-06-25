@@ -1,0 +1,16 @@
+{
+  "name": "Byzantine Hours / Ὧραι",
+  "short_name": "Ὧραι",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f1e8",
+  "theme_color": "#253a34",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
