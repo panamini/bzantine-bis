@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import type { SolarEvent, SurroundingSolarEvents } from "../src/index";
 import {
   OFFICE_DEFINITIONS,
   calculateAthoniteTime,
@@ -53,6 +54,43 @@ const dstFixtures = readJson<ZoneFixture[]>("../../../test-data/timezone/dst-fix
 
 function readJson<T>(relativePath: string): T {
   return JSON.parse(readFileSync(new URL(relativePath, import.meta.url), "utf8")) as T;
+}
+
+const HOUR_MS = 3_600_000;
+
+function okSolarEvent(instant: Date): SolarEvent {
+  return { instant, status: "ok" };
+}
+
+function makeExactTemporalEvents(sunriseMs: number): SurroundingSolarEvents {
+  const previousSunset = new Date(sunriseMs - 12 * HOUR_MS);
+  const sunrise = new Date(sunriseMs);
+  const solarNoon = new Date(sunriseMs + 6 * HOUR_MS);
+  const sunset = new Date(sunriseMs + 12 * HOUR_MS);
+  const nextSunrise = new Date(sunriseMs + 24 * HOUR_MS);
+  const followingSunset = new Date(sunriseMs + 36 * HOUR_MS);
+
+  return {
+    previousSunset: okSolarEvent(previousSunset),
+    sunrise: okSolarEvent(sunrise),
+    solarNoon: okSolarEvent(solarNoon),
+    sunset: okSolarEvent(sunset),
+    nextSunrise: okSolarEvent(nextSunrise),
+    followingSunset: okSolarEvent(followingSunset),
+    date: {
+      localDate: "2026-01-01",
+      timeZone: "UTC",
+      coordinates: { latitude: 0, longitude: 0 },
+      sunrise: okSolarEvent(sunrise),
+      solarNoon: okSolarEvent(solarNoon),
+      sunset: okSolarEvent(sunset),
+      daylightMinutes: 12 * 60,
+      missingEvent: false,
+      fallbackNeeded: false,
+      algorithm: "NOAA_APPROX_V1",
+      zenithDegrees: 90.833
+    }
+  };
 }
 
 function localMinutes(date: Date, timeZone: string): number {
@@ -172,6 +210,39 @@ describe("Athonite clock edge cases", () => {
 });
 
 describe("temporal hour boundaries", () => {
+  it("preserves half-open intervals at exact millisecond boundaries", () => {
+    const events = makeExactTemporalEvents(Date.UTC(2026, 0, 1, 6));
+    const sunrise = events.sunrise.instant!;
+    const sunset = events.sunset.instant!;
+    const nextSunrise = events.nextSunrise.instant!;
+    const firstDayBoundary = new Date(sunrise.getTime() + HOUR_MS);
+    const firstNightBoundary = new Date(sunset.getTime() + HOUR_MS);
+
+    expect(calculateTemporalHour(sunrise, events)).toMatchObject({ phase: "day", hourNumber: 1 });
+    expect(calculateTemporalHour(new Date(firstDayBoundary.getTime() - 1), events)).toMatchObject({
+      phase: "day",
+      hourNumber: 1
+    });
+    expect(calculateTemporalHour(firstDayBoundary, events)).toMatchObject({ phase: "day", hourNumber: 2 });
+    expect(calculateTemporalHour(new Date(sunset.getTime() - 1), events)).toMatchObject({
+      phase: "day",
+      hourNumber: 12
+    });
+    expect(calculateTemporalHour(sunset, events)).toMatchObject({ phase: "night", hourNumber: 1 });
+    expect(calculateTemporalHour(new Date(firstNightBoundary.getTime() - 1), events)).toMatchObject({
+      phase: "night",
+      hourNumber: 1
+    });
+    expect(calculateTemporalHour(firstNightBoundary, events)).toMatchObject({ phase: "night", hourNumber: 2 });
+    expect(calculateTemporalHour(new Date(nextSunrise.getTime() - 1), events)).toMatchObject({
+      phase: "night",
+      hourNumber: 12
+    });
+
+    const nextEvents = makeExactTemporalEvents(nextSunrise.getTime());
+    expect(calculateTemporalHour(nextSunrise, nextEvents)).toMatchObject({ phase: "day", hourNumber: 1 });
+  });
+
   it("covers daylight and nighttime with twelve monotonic half-open sections", () => {
     const events = calculateSurroundingSolarEvents(new Date("2026-06-21T12:00:00Z"), { latitude: 40.1571, longitude: 24.3263 }, "Europe/Athens");
     const sunrise = events.sunrise.instant!;
