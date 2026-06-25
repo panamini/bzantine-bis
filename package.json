@@ -1,0 +1,33 @@
+{
+  "name": "byzantine-hours",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reconstructed runnable web/core MVP for Byzantine Hours / Horai.",
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "shared/core",
+    "services/web-push"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "validate": "npm run check:privacy && npm run check:secrets && npm run check:schemas",
+    "check:privacy": "bash scripts/check-privacy.sh",
+    "check:secrets": "bash scripts/check-no-secrets.sh",
+    "check:schemas": "bash scripts/validate-schemas.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "@vitejs/plugin-react": "^6.0.3",
+    "typescript": "^5.7.3",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.9"
+  },
+  "dependencies": {
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}
