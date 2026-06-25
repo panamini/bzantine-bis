@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+.env
+.env.*
+!.env.example
+reports/verification/*.png
+reports/verification/*.log
+reports/verification/*.txt
